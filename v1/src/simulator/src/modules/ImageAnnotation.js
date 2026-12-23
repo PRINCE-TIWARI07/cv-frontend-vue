@@ -137,32 +137,37 @@ export default class ImageAnnotation extends CircuitElement {
     }
 
     async uploadImage() {
-        var file = await promptFile('image/*', false)
-        var apiUrl = 'https://api.imgur.com/3/image'
-        var apiKey = '9a33b3b370f1054'
-        var settings = {
-            crossDomain: true,
-            processData: false,
-            contentType: false,
-            type: 'POST',
-            url: apiUrl,
-            headers: {
-                Authorization: 'Client-ID ' + apiKey,
-                Accept: 'application/json',
-            },
-            mimeType: 'multipart/form-data',
-        }
-        var formData = new FormData()
-        formData.append('image', file)
-        settings.data = formData
+        try {
+            const file = await promptFile('image/*', false)
 
-        // Response contains stringified JSON
-        // Image URL available at response.data.link
-        showMessage('Uploading Image')
-        var response = await $.ajax(settings)
-        showMessage('Image Uploaded')
-        this.imageUrl = JSON.parse(response).data.link
-        this.loadImage()
+            // Stop if the user cancels file selection
+            if (!(file instanceof File)) return
+
+            const formData = new FormData()
+            formData.append('image', file)
+
+            showMessage('Uploading Image')
+
+            const response = await $.ajax({
+                type: 'POST',
+                url: '/api/v1/images/upload',
+                data: formData,
+                processData: false,
+                contentType: false,
+            })
+
+            if (!response?.url) {
+                throw new Error('Invalid image upload response')
+            }
+
+            this.imageUrl = response.url
+            this.loadImage()
+
+            showMessage('Image Uploaded')
+        } catch (error) {
+            console.error('Image upload failed:', error)
+            showMessage('Image Upload Failed')
+        }
     }
 
     async loadImage() {
